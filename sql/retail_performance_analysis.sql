@@ -27,11 +27,6 @@ PHASE 17 — COMPREHENSIVE BUSINESS EDA & EXECUTIVE REPORTING
 
 =================================================================
 
-NOTE:
-Original SQL logic is retained, including existing errors.
-Some statements alter or delete data — execute on a safe copy.
-Generated order/shipping dates are simulated, not historical.
-Target values are demonstration benchmarks.
 
 =================================================================
 */
