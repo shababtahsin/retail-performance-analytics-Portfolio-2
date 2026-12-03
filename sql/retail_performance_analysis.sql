@@ -1,3 +1,206 @@
+/* SAMPLE SUPERSTORE | Retail performance analysis | Shah Tahsin
+   SQL Server 2017+ / SSMS
+   Prerequisite: import the original 13-column CSV into
+   [Sample superstore].dbo.SampleSuperstore using the column names below.
+   Run Section 1 first; stop if the source does not reconcile.
+   This production analysis replaces the earlier practice script.
+   No source records are updated or deleted; no synthetic dates are used.
+   Grain: one source sales record, not a distinct order or customer.
+   Sales is reported as recorded; discounts are not deducted again.
+   SQL percentages below are expressed on a 0–100 scale.
+*/
+USE [Sample superstore];
+GO
+
+-- 1. Source validation and reconciliation
+SELECT COUNT_BIG(*) AS total_records,
+       SUM(CAST(Sales AS decimal(19,4))) AS total_sales,
+       SUM(CAST(Profit AS decimal(19,4))) AS total_profit,
+       SUM(CAST(Quantity AS bigint)) AS total_quantity,
+       SUM(CASE WHEN Profit < 0 THEN 1 ELSE 0 END) AS loss_records
+FROM dbo.SampleSuperstore;
+-- Expected: 9994 records, 2297200.86 sales, 286397.02 profit,
+-- 37873 units, 1871 loss records (financial totals rounded to cents).
+SELECT COUNT_BIG(*) AS records_with_missing_or_invalid_values
+FROM dbo.SampleSuperstore
+WHERE Ship_Mode IS NULL OR Segment IS NULL OR Country IS NULL
+   OR City IS NULL OR State IS NULL OR Postal_Code IS NULL
+   OR Region IS NULL OR Category IS NULL OR Sub_Category IS NULL
+   OR Sales IS NULL OR Quantity IS NULL OR Discount IS NULL OR Profit IS NULL
+   OR Sales < 0 OR Quantity <= 0 OR Discount < 0 OR Discount > 1;
+-- Identical rows are candidates for review, not proven duplicate orders.
+SELECT Ship_Mode, Segment, Country, City, State, Postal_Code, Region,
+       Category, Sub_Category, Sales, Quantity, Discount, Profit,
+       COUNT_BIG(*) AS matching_records
+FROM dbo.SampleSuperstore
+GROUP BY Ship_Mode, Segment, Country, City, State, Postal_Code, Region,
+         Category, Sub_Category, Sales, Quantity, Discount, Profit
+HAVING COUNT_BIG(*) > 1;
+GO
+
+-- 2. Reusable record-level reporting view (preserves all rows)
+CREATE OR ALTER VIEW dbo.vw_master_eda AS
+SELECT TRIM(Ship_Mode) AS Ship_Mode, TRIM(Segment) AS Segment,
+       TRIM(Country) AS Country, TRIM(City) AS City, TRIM(State) AS State,
+       Postal_Code, TRIM(Region) AS Region, TRIM(Category) AS Category,
+       TRIM(Sub_Category) AS Sub_Category,
+       CAST(Sales AS decimal(19,4)) AS Sales,
+       Quantity, CAST(Discount AS decimal(9,4)) AS Discount,
+       CAST(Profit AS decimal(19,4)) AS Profit,
+       CASE WHEN Profit < 0 THEN 'Loss' WHEN Profit > 0 THEN 'Profitable'
+            WHEN Profit = 0 THEN 'Break Even' ELSE 'Unknown' END AS profit_status,
+       CASE WHEN Discount = 0 THEN 'No Discount'
+            WHEN Discount > 0 AND Discount <= 0.2 THEN 'Low 1-20%'
+            WHEN Discount > 0.2 AND Discount <= 0.4 THEN 'Medium 21-40%'
+            WHEN Discount > 0.4 AND Discount <= 0.6 THEN 'High 41-60%'
+            WHEN Discount > 0.6 AND Discount <= 1 THEN 'Extreme >60%'
+            ELSE 'Unknown' END AS discount_bucket,
+       CASE WHEN Discount = 0 THEN 1 WHEN Discount > 0 AND Discount <= 0.2 THEN 2
+            WHEN Discount > 0.2 AND Discount <= 0.4 THEN 3
+            WHEN Discount > 0.4 AND Discount <= 0.6 THEN 4
+            WHEN Discount > 0.6 AND Discount <= 1 THEN 5 ELSE 6 END AS discount_bucket_sort
+FROM dbo.SampleSuperstore;
+GO
+
+-- 3. Reusable regional and product summaries (not dimension tables)
+CREATE OR ALTER VIEW dbo.vw_region_performance AS
+SELECT Region, COUNT_BIG(*) AS total_records, SUM(Sales) AS total_sales,
+       SUM(Profit) AS total_profit, AVG(Discount)*100.0 AS avg_discount_pct,
+       100.0*SUM(Profit)/NULLIF(SUM(Sales),0) AS profit_margin_pct
+FROM dbo.vw_master_eda GROUP BY Region;
+GO
+CREATE OR ALTER VIEW dbo.vw_subcat_profitability AS
+SELECT Category, Sub_Category, COUNT_BIG(*) AS total_records,
+       SUM(Sales) AS total_sales, SUM(Profit) AS total_profit,
+       AVG(Discount)*100.0 AS avg_discount_pct,
+       100.0*SUM(Profit)/NULLIF(SUM(Sales),0) AS profit_margin_pct,
+       CASE WHEN SUM(Profit)<0 THEN 'Loss' WHEN SUM(Profit)>0 THEN 'Profitable'
+            ELSE 'Break Even' END AS profit_status
+FROM dbo.vw_master_eda GROUP BY Category, Sub_Category;
+GO
+
+-- 4. Executive KPIs (weighted portfolio margin; unweighted average discount)
+SELECT COUNT_BIG(*) AS total_records, SUM(Sales) AS total_sales,
+       SUM(Profit) AS total_profit, SUM(CAST(Quantity AS bigint)) AS total_quantity,
+       100.0*SUM(Profit)/NULLIF(SUM(Sales),0) AS profit_margin_pct,
+       AVG(Sales) AS avg_sales_per_record, AVG(Discount)*100.0 AS avg_discount_pct,
+       SUM(CASE WHEN Profit<0 THEN 1 ELSE 0 END) AS loss_records,
+       100.0*SUM(CASE WHEN Profit<0 THEN 1 ELSE 0 END)/NULLIF(COUNT_BIG(*),0) AS loss_record_pct,
+       MIN(Profit) AS lowest_record_profit, MAX(Profit) AS highest_record_profit
+FROM dbo.vw_master_eda;
+
+-- 5. Revenue and profitability by region, product and segment
+SELECT * FROM dbo.vw_region_performance ORDER BY total_sales DESC;
+SELECT Category, SUM(Sales) AS total_sales, SUM(Profit) AS total_profit,
+       100.0*SUM(Profit)/NULLIF(SUM(Sales),0) AS profit_margin_pct,
+       100.0*SUM(Sales)/NULLIF(SUM(SUM(Sales)) OVER(),0) AS sales_share_pct
+FROM dbo.vw_master_eda GROUP BY Category ORDER BY total_sales DESC;
+SELECT TOP (10) * FROM dbo.vw_subcat_profitability ORDER BY total_sales DESC, Sub_Category;
+SELECT * FROM dbo.vw_subcat_profitability WHERE total_profit<0 ORDER BY total_profit;
+SELECT Segment, COUNT_BIG(*) AS total_records, SUM(Sales) AS total_sales,
+       SUM(Profit) AS total_profit, AVG(Sales) AS avg_sales_per_record,
+       SUM(CAST(Quantity AS bigint)) AS total_quantity, AVG(Discount)*100.0 AS avg_discount_pct,
+       100.0*SUM(Profit)/NULLIF(SUM(Sales),0) AS profit_margin_pct
+FROM dbo.vw_master_eda GROUP BY Segment ORDER BY total_sales DESC;
+SELECT Region, Segment, SUM(Sales) AS total_sales,
+       100.0*SUM(Sales)/NULLIF(SUM(SUM(Sales)) OVER(PARTITION BY Region),0) AS regional_sales_share_pct
+FROM dbo.vw_master_eda GROUP BY Region, Segment ORDER BY Region, total_sales DESC;
+SELECT Region, Category, SUM(Profit) AS total_profit
+FROM dbo.vw_master_eda GROUP BY Region, Category ORDER BY Region, total_profit DESC;
+
+-- 6. Geography and shipping method (no delivery speed inference)
+SELECT State, SUM(Sales) AS total_sales, SUM(Profit) AS total_profit,
+       100.0*SUM(Profit)/NULLIF(SUM(Sales),0) AS profit_margin_pct
+FROM dbo.vw_master_eda GROUP BY State ORDER BY total_sales DESC;
+SELECT TOP (10) State, SUM(Profit) AS total_profit
+FROM dbo.vw_master_eda GROUP BY State ORDER BY total_profit DESC, State;
+SELECT Country, State, City, SUM(Sales) AS total_sales, SUM(Profit) AS total_profit
+FROM dbo.vw_master_eda GROUP BY Country, State, City ORDER BY total_sales DESC;
+SELECT Ship_Mode, COUNT_BIG(*) AS total_records, SUM(Sales) AS total_sales,
+       100.0*COUNT_BIG(*)/NULLIF(SUM(COUNT_BIG(*)) OVER(),0) AS record_share_pct
+FROM dbo.vw_master_eda GROUP BY Ship_Mode ORDER BY total_sales DESC;
+
+-- 7. Discount association and loss-record profile (not causal inference)
+SELECT discount_bucket, COUNT_BIG(*) AS total_records, SUM(Sales) AS total_sales,
+       SUM(Profit) AS total_profit, AVG(Discount)*100.0 AS avg_discount_pct,
+       100.0*SUM(Profit)/NULLIF(SUM(Sales),0) AS profit_margin_pct
+FROM dbo.vw_master_eda GROUP BY discount_bucket, discount_bucket_sort ORDER BY discount_bucket_sort;
+SELECT COUNT_BIG(*) AS loss_records, SUM(Sales) AS total_sales,
+       SUM(Profit) AS total_profit, AVG(Discount)*100.0 AS avg_discount_pct,
+       100.0*SUM(Profit)/NULLIF(SUM(Sales),0) AS profit_margin_pct
+FROM dbo.vw_master_eda WHERE Profit<0;
+
+-- 8. Advanced analytical techniques: CTE, ranking, cumulative share, quartiles
+WITH ranked AS (
+    SELECT Category, Sub_Category, total_sales, total_profit,
+           RANK() OVER (PARTITION BY Category ORDER BY total_profit DESC) AS profit_rank,
+           SUM(total_sales) OVER (ORDER BY total_sales DESC, Category, Sub_Category ROWS UNBOUNDED PRECEDING) AS cumulative_sales
+    FROM dbo.vw_subcat_profitability
+)
+SELECT *, 100.0*cumulative_sales/NULLIF(SUM(total_sales) OVER(),0) AS cumulative_sales_pct
+FROM ranked ORDER BY total_sales DESC, Category, Sub_Category;
+WITH states AS (
+    SELECT State, SUM(Sales) AS total_sales FROM dbo.vw_master_eda GROUP BY State
+), benchmark AS (SELECT AVG(total_sales) AS avg_state_sales FROM states)
+SELECT s.State, s.total_sales, b.avg_state_sales FROM states s CROSS JOIN benchmark b
+WHERE s.total_sales>b.avg_state_sales ORDER BY s.total_sales DESC;
+SELECT Category, Sub_Category, total_profit,
+       NTILE(4) OVER(ORDER BY total_profit DESC, Category, Sub_Category) AS profit_quartile
+FROM dbo.vw_subcat_profitability;
+SELECT DISTINCT Category,
+       PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY Sales) OVER(PARTITION BY Category) AS median_record_sales
+FROM dbo.vw_master_eda;
+SELECT Region, [Consumer], [Corporate], [Home Office]
+FROM (SELECT Region, Segment, Profit FROM dbo.vw_master_eda) AS src
+PIVOT (SUM(Profit) FOR Segment IN ([Consumer],[Corporate],[Home Office])) AS p;
+GO
+
+-- 9. Parameterised reporting procedures
+CREATE OR ALTER PROCEDURE dbo.usp_sales_by_region @Region varchar(50)
+AS
+BEGIN
+    SET NOCOUNT ON;
+    SELECT State, City, Category, Sub_Category, COUNT_BIG(*) AS total_records,
+           SUM(Sales) AS total_sales, SUM(Profit) AS total_profit,
+           100.0*SUM(Profit)/NULLIF(SUM(Sales),0) AS profit_margin_pct
+    FROM dbo.vw_master_eda WHERE Region=@Region
+    GROUP BY State, City, Category, Sub_Category ORDER BY total_profit DESC;
+END;
+GO
+CREATE OR ALTER PROCEDURE dbo.usp_category_segment_analysis
+    @Category varchar(50), @Segment varchar(50), @TotalProfit decimal(19,4) OUTPUT
+AS
+BEGIN
+    SET NOCOUNT ON;
+    SELECT Sub_Category, Ship_Mode, COUNT_BIG(*) AS total_records,
+           SUM(Sales) AS total_sales, SUM(Profit) AS total_profit,
+           AVG(Discount)*100.0 AS avg_discount_pct,
+           100.0*SUM(Profit)/NULLIF(SUM(Sales),0) AS profit_margin_pct
+    FROM dbo.vw_master_eda WHERE Category=@Category AND Segment=@Segment
+    GROUP BY Sub_Category, Ship_Mode ORDER BY total_profit DESC;
+    SELECT @TotalProfit=SUM(Profit) FROM dbo.vw_master_eda
+    WHERE Category=@Category AND Segment=@Segment;
+END;
+GO
+EXEC dbo.usp_sales_by_region @Region='West';
+DECLARE @profit decimal(19,4);
+EXEC dbo.usp_category_segment_analysis @Category='Technology', @Segment='Consumer', @TotalProfit=@profit OUTPUT;
+SELECT @profit AS total_profit_returned;
+GO
+
+-- 10. Optional indexing exercise (not executed; benchmark before and after).
+-- SET STATISTICS IO ON;
+-- SET STATISTICS TIME ON;
+-- SELECT SUM(Sales) FROM dbo.SampleSuperstore WHERE Region='West' AND Category='Technology';
+-- CREATE NONCLUSTERED INDEX idx_region_category ON dbo.SampleSuperstore(Region, Category) INCLUDE (Sales);
+-- Repeat the identical query and compare execution plan and logical reads.
+-- SET STATISTICS IO OFF;
+-- SET STATISTICS TIME OFF;
+-- No performance improvement is claimed without measurement.
+
+-- Power BI uses Fact_Sales and three dimensions, not joined summary views.
+-- SQL outputs are independent reconciliation benchmarks; live connection not asserted.
+
 
 /*
 =================================================================
