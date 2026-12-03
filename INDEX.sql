@@ -1,0 +1,50 @@
+-- ============================================================
+-- INDEX.SQL | Sample Superstore Retail Performance Analytics
+-- Author: Shah Tahsin
+-- Reference only: all executable queries are consolidated in
+-- retail_performance_analysis.sql. No separate numbered scripts.
+-- ============================================================
+-- Prerequisite: SQL Server 2017+; import the original CSV into
+-- [Sample superstore].dbo.SampleSuperstore with underscore column names.
+-- Run section 1 first and reconcile totals before proceeding.
+--
+-- SECTION 1: Source validation and reconciliation
+--   Record counts, sales, profit, units, loss records, missing/invalid
+--   values and identical-row review. No destructive deduplication.
+-- SECTION 2: Record-level reporting view
+--   dbo.vw_master_eda: trimmed text, decimal measures, profit status,
+--   discount bucket and sort key; preserves original record grain.
+-- SECTION 3: Summary views
+--   dbo.vw_region_performance; dbo.vw_subcat_profitability.
+-- SECTION 4: Executive KPIs
+--   Revenue, profit, units, records, margin, average sales/discount,
+--   loss count/rate, minimum and maximum record profit.
+-- SECTION 5: Revenue and profitability analysis
+--   Regions, categories, top 10 subcategories, loss-making subcategories,
+--   segments, regional segment shares and regional category profit.
+-- SECTION 6: Geography and shipping method
+--   State and city performance, top 10 states by profit, shipping mix.
+-- SECTION 7: Discount and loss analysis
+--   Discount bands and loss-record profile; observational association.
+-- SECTION 8: Advanced analytical techniques
+--   CTEs, RANK, cumulative sales, window aggregates, CROSS JOIN,
+--   NTILE, PERCENTILE_CONT and PIVOT.
+-- SECTION 9: Parameterised reporting procedures
+--   dbo.usp_sales_by_region; dbo.usp_category_segment_analysis.
+-- SECTION 10: Optional indexing exercise (commented out)
+--   Benchmark idx_region_category using STATISTICS IO/TIME.
+--   No measured performance improvement is claimed.
+--
+-- RECONCILIATION TARGETS (source population)
+--   Sales records: 9,994; sales: 2,297,200.86; profit: 286,397.02;
+--   units: 37,873; loss records: 1,871; profit margin: 12.47%.
+--   SQL percentages use a 0-100 scale.
+--
+-- MODEL AND LIMITATIONS
+--   One source row is a sales record, not a uniquely identified order.
+--   No original order or shipping dates; no time-series or delivery-time
+--   inference. Sales is used as recorded, without deducting discount again.
+--   Power BI uses Fact_Sales, Dim_Product, Dim_Geography and Dim_Segment.
+--   SQL summary views are independent benchmarks, not model dimensions.
+--   Live SQL-Power BI connectivity and SSMS execution are not asserted.
+-- ============================================================
