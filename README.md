@@ -1,0 +1,177 @@
+# Sample Superstore — Retail Performance Analytics
+
+![SQL Server](https://img.shields.io/badge/SQL%20Server-SSMS-blue) ![Power BI](https://img.shields.io/badge/Power%20BI-Dashboard-yellow) ![T-SQL](https://img.shields.io/badge/SQL-T--SQL-orange)
+
+**Author:** Shah Tahsin
+
+## Executive summary
+
+This portfolio project investigates retail revenue, profitability, discount exposure and geographic performance using SQL Server and Power BI. The central business question is whether high revenue translates into sustainable profitability.
+
+| KPI | Result |
+|---|---:|
+| Sales records | 9,994 |
+| Total sales | $2,297,200.86 |
+| Total profit | $286,397.02 |
+| Profit margin | 12.47% |
+| Units sold | 37,873 |
+| Loss-making records | 1,871 |
+| Loss record rate | 18.72% |
+| Average sales per record | $229.86 |
+| Average discount | 15.62% |
+
+## Dataset and analytical approach
+
+The public Sample Superstore dataset contains 13 columns: Ship Mode, Segment, Country, City, State, Postal Code, Region, Category, Sub-Category, Sales, Quantity, Discount and Profit.
+
+- **Grain:** one source sales record, not a uniquely identified order or customer.
+- **Validation:** inspect missing values, numeric ranges, categorical values and identical rows. Preserve all 9,994 records because identical attributes do not prove duplicate transactions.
+- **SQL:** use record-level and aggregate views, grouping, joins, CTEs, window functions, ranking, percentiles, PIVOT and parameterised stored procedures.
+- **Power BI:** use a dimensional model, DAX measures, interactive slicers, bookmarks and regional drill-through.
+- **Reconciliation:** source CSV totals were independently checked and agree with the corrected dashboard's displayed headline figures.
+
+## Business findings
+
+### Regional performance
+
+| Region | Sales | Profit | Margin |
+|---|---:|---:|---:|
+| West | $725.46K | $108.42K | 14.94% |
+| East | $678.78K | $91.52K | 13.48% |
+| Central | $501.24K | $39.71K | 7.92% |
+| South | $391.72K | $46.75K | 11.93% |
+
+West leads in sales and profit. Central generates more revenue than South but less profit, making it a priority for margin investigation.
+
+### Product profitability
+
+| Category | Sales | Profit | Margin |
+|---|---:|---:|---:|
+| Technology | $836.15K | $145.45K | 17.40% |
+| Furniture | $742.00K | $18.45K | 2.49% |
+| Office Supplies | $719.05K | $122.49K | 17.04% |
+
+Furniture generates substantial revenue with weak margins. Three sub-categories record negative aggregate profit:
+
+| Sub-category | Sales | Profit | Margin |
+|---|---:|---:|---:|
+| Tables | $206.97K | -$17.73K | -8.56% |
+| Bookcases | $114.88K | -$3.47K | -3.02% |
+| Supplies | $46.67K | -$1.19K | -2.55% |
+
+### Discount exposure
+
+| Discount band | Profit | Margin |
+|---|---:|---:|
+| No discount | $320.99K | 29.50% |
+| Above 0% to 20% | $100.79K | 11.91% |
+| Above 20% to 40% | -$35.82K | -15.30% |
+| Above 40% to 60% | -$28.94K | -40.74% |
+| Above 60% | -$70.61K | -122.63% |
+
+Higher discount bands are associated with weaker profitability. Loss-making records account for $468.71K in sales and have an aggregate margin of -33.31%, with an average discount of 48.09%. These associations are descriptive, not evidence that discounting alone causes losses.
+
+### Customer segments and shipping
+
+Consumer generates the most revenue ($1.16M). Home Office has the highest average sales per record ($240.97), followed by Corporate ($233.82) and Consumer ($223.73). Standard Class is the most frequently recorded shipping method (5,968 records; 59.71%).
+
+## Recommendations
+
+1. Prioritise a pricing and product-cost review for Tables, Bookcases and Supplies.
+2. Investigate Central's lower margin, including its product mix and discount practices.
+3. Test targeted discount approval thresholds while monitoring sales volume and profit.
+4. Examine Technology's stronger performance for transferable commercial practices.
+
+## Power BI report
+
+The corrected report contains five analytical pages:
+
+| Page | Purpose |
+|---|---|
+| Executive Summary | Core KPIs, category sales, regional profit and profit by discount band |
+| Sales Analysis | Regional sales and profit, top ten sub-categories, segment mix, shipping methods and sales-versus-profit scatter plot |
+| Geographic Analysis | State-level performance, US city map and top ten states by profit |
+| Profit Analysis | Product and regional profitability, segment margins and interactive discount and profit-status filters |
+| Drill Through Detail | Region-specific state and product breakdown, sales ranking and contextual KPIs |
+
+Profit Analysis includes All Regions, West Region and Loss Records bookmarks as preset filter states. Activating a preset can reset existing slicer selections. Slicers may also be used independently.
+
+### Executive Summary
+
+![Executive Summary](screenshots/01.Exec%20Summary.png)
+
+### Sales Analysis
+
+![Sales Analysis](screenshots/02.Sales%20Analysis.png)
+
+### Geographic Analysis
+
+![Geographic Analysis](screenshots/03.Geographic%20Analysis.png)
+
+### Profit Analysis
+
+![Profit Analysis](screenshots/04.Profit%20Analysis.png)
+
+### Drill Through Detail
+
+![Drill Through Detail](screenshots/05.Drill%20Through%20Detail.png)
+
+## Data model
+
+```text
+Dim_Product   (1) ──── (*) Fact_Sales
+Dim_Geography (1) ──── (*) Fact_Sales
+Dim_Segment   (1) ──── (*) Fact_Sales
+```
+
+| Table | Purpose | Relationship field |
+|---|---|---|
+| Fact_Sales | Record-level sales, profit, quantity and discount | Central fact table |
+| Dim_Product | Category and sub-category | Sub Category |
+| Dim_Geography | Country, region, state, city and postal geography | Geography_Key |
+| Dim_Segment | Customer segment | Segment |
+
+The model uses single-direction dimension-to-fact filtering. SQL summary views are independent analytical benchmarks, not dimensions in the Power BI model.
+
+## Metric definitions
+
+| Metric | Definition |
+|---|---|
+| Total Sales | Sum of recorded Sales |
+| Total Profit | Sum of Profit |
+| Total Quantity | Sum of Quantity |
+| Total Sales Records | Count of fact rows |
+| Profit Margin % | Total Profit / Total Sales |
+| Average Sales per Record | Total Sales / record count |
+| Avg Discount % | Arithmetic mean of record-level Discount |
+| Loss-Making Records | Count of records where Profit is negative |
+| Loss Record % | Loss-making records / total records |
+
+Percentages are displayed as percentages in Power BI and on a 0–100 scale in SQL output. Sales is treated as the recorded revenue amount; discount is not deducted a second time.
+
+## SQL implementation and reproduction
+
+Use `retail_performance_analysis.sql` for the executable analysis and `INDEX.sql` as its section guide.
+
+1. In SQL Server 2017 or later, create or select the database `[Sample superstore]`.
+2. Import the original CSV into `dbo.SampleSuperstore`. Map spaced/hyphenated source names to `Ship_Mode`, `Postal_Code` and `Sub_Category`; preserve all source records and numeric precision (at least four decimal places for sales and profit).
+3. Run Section 1 of the analysis script and reconcile its output to the headline KPIs above before proceeding.
+4. Run the remaining sections to create the reporting views and procedures and perform the analysis.
+5. Open the corrected Power BI report in Power BI Desktop. If needed, update its source paths to the local environment.
+
+Reusable SQL objects: `dbo.vw_master_eda`, `dbo.vw_region_performance`, `dbo.vw_subcat_profitability`, `dbo.usp_sales_by_region` and `dbo.usp_category_segment_analysis`. An optional indexing exercise is included; no measured performance improvement is claimed.
+
+## Limitations and validation status
+
+- No original Order ID, Order Date or Ship Date is available. Distinct-order counts, historical seasonality, YTD/MoM and delivery duration are outside the scope of this analysis. Synthetic date fields are excluded from the corrected reporting.
+- The analysis is observational; causal effects and future outcomes cannot be inferred from these records alone.
+- CSV metrics and displayed dashboard totals have been reconciled. Full SSMS execution of the revised script, live SQL–Power BI connectivity and independent extraction of every internal DAX formula have not been verified.
+
+## Repository assets
+
+- Source dataset: SampleSuperstore CSV
+- `retail_performance_analysis.sql` — analytical queries and reusable SQL objects
+- `INDEX.sql` — SQL section reference
+- `retail_dashboard.pbix` — five-page interactive dashboard
+- `screenshots/` — five corrected dashboard captures
+- `LICENSE` — repository licence
