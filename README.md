@@ -26,7 +26,7 @@ The public Sample Superstore dataset contains 13 columns: Ship Mode, Segment, Co
 
 - **Grain:** one source sales record, not a uniquely identified order or customer.
 - **Validation:** inspect missing values, numeric ranges, categorical values and identical rows. Preserve all 9,994 records because identical attributes do not prove duplicate transactions.
-- **SQL:** use record-level and aggregate views, grouping, joins, CTEs, window functions, ranking, percentiles, PIVOT and parameterised stored procedures.
+- **SQL:** use reporting views, grouping, joins, CTEs, window functions, ranking, percentiles, PIVOT and parameterised stored procedures.
 - **Power BI:** use a dimensional model, DAX measures, interactive slicers, bookmarks and regional drill-through.
 - **Reconciliation:** source CSV totals were independently checked and agree with the corrected dashboard's displayed headline figures.
 
@@ -151,27 +151,50 @@ Percentages are displayed as percentages in Power BI and on a 0–100 scale in S
 
 ## SQL implementation and reproduction
 
-Use `retail_performance_analysis.sql` for the executable analysis and `INDEX.sql` as its section guide.
+Everything is in one script, [retail_performance_analysis.sql](sql/retail_performance_analysis.sql). The full list of its 17 phases is at the top of the file.
 
-1. In SQL Server 2017 or later, create or select the database `[Sample superstore]`.
-2. Import the original CSV into `dbo.SampleSuperstore`. Map spaced/hyphenated source names to `Ship_Mode`, `Postal_Code` and `Sub_Category`; preserve all source records and numeric precision (at least four decimal places for sales and profit).
-3. Run Section 1 of the analysis script and reconcile its output to the headline KPIs above before proceeding.
-4. Run the remaining sections to create the reporting views and procedures and perform the analysis.
-5. Open the corrected Power BI report in Power BI Desktop. If needed, update its source paths to the local environment.
+| Phases | What they cover |
+|---|---|
+| 1–2 | SQL basics, database setup and first look at the data |
+| 3–4 | Revenue, profit, products and states |
+| 5–7 | Data quality checks, cleaning and profit margins |
+| 8–10 | Benchmarks, rankings and top markets |
+| 11 | Regional sales against practice targets |
+| 12–13 | Reusable views and stored procedures |
+| 14 | Indexes and query performance |
+| 15–16 | Monthly trends (practice dates), pivots, quartiles and percentiles |
+| 17 | Full exploratory analysis and executive reporting |
 
-Reusable SQL objects: `dbo.vw_master_eda`, `dbo.vw_region_performance`, `dbo.vw_subcat_profitability`, `dbo.usp_sales_by_region` and `dbo.usp_category_segment_analysis`. An optional indexing exercise is included; no measured performance improvement is claimed.
+**How to run it**
+
+1. In SQL Server 2017 or later, create a database called `Sample superstore`.
+2. Import `data/SampleSuperstore.csv` into it as `dbo.SampleSuperstore`. Name the columns `Ship_Mode`, `Postal_Code` and `Sub_Category`, and keep at least four decimal places for sales and profit.
+3. Run the script. It creates a second database, `superstore_db`, which holds the views and stored procedures.
+4. Compare the results with the headline KPIs above.
+5. Open the Power BI report in Power BI Desktop. Update its source path if needed.
+
+| SQL object (in `superstore_db`) | Purpose |
+|---|---|
+| `vw_region_performance` | Sales, profit, discount and margin by region |
+| `vw_subcat_profitability` | Profit and status for each sub-category |
+| `vw_master_eda` | Consolidated reporting view (uses the practice dates) |
+| `usp_sales_by_region` | Performance report for one chosen region |
+| `usp_category_segment_analysis` | Profit report for one category and customer segment |
 
 ## Limitations and validation status
 
-- No original Order ID, Order Date or Ship Date is available. Distinct-order counts, historical seasonality, YTD/MoM and delivery duration are outside the scope of this analysis. Synthetic date fields are excluded from the corrected reporting.
+- The data has no Order ID, Order Date or Ship Date. Order counts, seasonality and delivery times cannot be measured. Columns named `total_orders` in the SQL count sales records.
+- The SQL script adds random dates and made-up sales targets to practise time analysis and joins. These results are not findings, and they are not used in this README or the dashboard.
+- The script practises removing 248 repeated rows, then undoes it with a rollback. All 9,994 records are kept.
 - The analysis is observational; causal effects and future outcomes cannot be inferred from these records alone.
-- CSV metrics and displayed dashboard totals have been reconciled. Full SSMS execution of the revised script, live SQL–Power BI connectivity and independent extraction of every internal DAX formula have not been verified.
+- The headline KPIs were reconciled between the source CSV and the dashboard.
 
-## Repository assets
+## Repository contents
 
-- Source dataset: SampleSuperstore CSV
-- `retail_performance_analysis.sql` — analytical queries and reusable SQL objects
-- `INDEX.sql` — SQL section reference
-- `retail_dashboard.pbix` — five-page interactive dashboard
-- `screenshots/` — five corrected dashboard captures
-- `LICENSE` — repository licence
+| File | Description |
+|---|---|
+| [SQL analysis](sql/retail_performance_analysis.sql) | All queries, views and stored procedures |
+| [Power BI dashboard](Sample%20superstore%20Dashboard.pbix) | Five-page interactive dashboard |
+| [Dataset](data/SampleSuperstore.csv) | Sample Superstore, 9,994 records |
+| [Screenshots](screenshots/) | Five dashboard pages |
+| [Licence](LICENSE) | Repository licence |
