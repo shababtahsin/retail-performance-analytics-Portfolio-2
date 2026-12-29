@@ -1,8 +1,52 @@
 /*
 =================================================================
-              SAMPLE SUPERSTORE
+              SAMPLE SUPERSTORE PORTFOLIO 2
        SQL MASTER RETRIEVAL — PHASE LIST
 =================================================================
+
+-- ============================================================
+-- PORT 2: THE PROBLEM AND THE SOLUTION
+-- ============================================================
+
+-- THE PROBLEM
+-- The store sells a lot but doesn't keep much of it as profit.
+-- Sales are $2,297,200.86 but profit is only $286,397.02 (12.47%).
+-- 1,871 of 9,994 sales lost money (18.72%).
+
+-- THE QUESTION
+-- Do high sales really turn into good profit?
+-- If not, where is the money leaking?
+
+-- WHAT I FOUND
+-- 1. Three product groups lose money:                      (4.2)
+--    Tables -$17,725, Bookcases -$3,473, Supplies -$1,189
+-- 2. Furniture sells $742,000 but keeps only 2.49%.        (8.1)
+-- 3. Every discount band above 20% loses money,            (17.11)
+--    about $135,376 in total.
+-- 4. Central has the lowest margin of any region, 7.92%.   (12.3)
+-- 5. Technology has the best category margin, 17.40%.      (8.1)
+
+-- THE SOLUTION (what I recommend)
+-- 1. Review prices and costs for Tables, Bookcases and Supplies.
+-- 2. Test a rule where big discounts need approval,
+--    and watch what happens to sales and profit.
+-- 3. Check Central's product mix and discounts.
+-- 4. See what Technology does well and try it elsewhere.
+
+-- WHAT THE DATA CAN'T PROVE
+-- Big discounts and losses go together, but this doesn't prove
+-- that discounts cause the losses.
+-- The dates and sales targets are made up for practice,
+-- so I don't use them as findings.
+
+-- IF AN INTERVIEWER ASKS: What problem did you solve?
+-- Answer: The store had $2.3M in sales but kept only 12% as profit.
+-- I used SQL and Power BI to find where the money was leaking.
+-- The main leaks were Tables and discounts above 20%.
+-- I recommended reviewing prices on the losing products
+-- and testing approval limits on big discounts.
+-- ============================================================
+
 
 PHASE 1  — SQL ORIENTATION & SAMPLE BUSINESS RECORDS
 
@@ -625,6 +669,95 @@ SELECT DISTINCT
     LEN(TRIM(City)) AS city_name_length
 FROM [Sample superstore].dbo.SampleSuperstore
 ORDER BY full_location ASC;
+
+-- ============================================================
+-- 6.10 — Make a Staging Copy
+-- ============================================================
+-- Copy the raw table, so the cleaning never touches the original.
+-- The made-up dates are dropped here. 15.1 adds them again later.
+-- Interviewer: Why use a copy?
+-- Answer: If I make a mistake, the original data is still safe.
+
+DROP TABLE IF EXISTS dbo.superstore_staging;
+DROP TABLE IF EXISTS dbo.superstore_clean;
+
+SELECT *
+INTO dbo.superstore_staging
+FROM [Sample superstore].dbo.SampleSuperstore;
+
+ALTER TABLE dbo.superstore_staging DROP COLUMN IF EXISTS Order_Date, Ship_Date;
+GO
+
+-- ============================================================
+-- 6.11 — Clean the Text Columns
+-- ============================================================
+-- TRIM cuts extra spaces. NULLIF turns a blank into null.
+-- FINDING: there were no extra spaces or blanks, so no values change.
+-- Interviewer: Why run it if nothing changes?
+-- Answer: The next file might not be clean, so the step protects me.
+
+UPDATE dbo.superstore_staging
+SET Ship_Mode = NULLIF(TRIM(Ship_Mode), ''),
+    Segment = NULLIF(TRIM(Segment), ''),
+    City = NULLIF(TRIM(City), ''),
+    State = NULLIF(TRIM(State), ''),
+    Region = NULLIF(TRIM(Region), ''),
+    Category = NULLIF(TRIM(Category), ''),
+    Sub_Category = NULLIF(TRIM(Sub_Category), '');
+
+-- ============================================================
+-- 6.12 — Check for Missing or Impossible Values
+-- ============================================================
+-- Count rows with a gap, zero sales, zero quantity,
+-- or a discount outside 0% to 100%.
+-- FINDING: 0 bad rows.
+-- Interviewer: Why is negative profit not counted as bad?
+-- Answer: A loss is real, and finding losses is the point of the project.
+
+SELECT COUNT(*) AS bad_rows
+FROM dbo.superstore_staging
+WHERE Ship_Mode IS NULL OR Segment IS NULL OR City IS NULL OR State IS NULL
+   OR Region IS NULL OR Category IS NULL OR Sub_Category IS NULL
+   OR Sales IS NULL OR Sales <= 0
+   OR Quantity IS NULL OR Quantity <= 0
+   OR Discount IS NULL OR Discount < 0 OR Discount > 1
+   OR Profit IS NULL;
+
+-- ============================================================
+-- 6.13 — Save the Clean Table
+-- ============================================================
+-- Save the cleaned data as a new table. Phases 7 to 17 use this one.
+-- DECISION: 17 rows are exact copies of another row, but I keep them.
+-- Interviewer: Why keep them?
+-- Answer: There is no order ID, so I can't prove they are mistakes.
+
+SELECT *
+INTO dbo.superstore_clean
+FROM dbo.superstore_staging;
+GO
+
+-- ============================================================
+-- 6.14 — Check Nothing Got Lost
+-- ============================================================
+-- Compare the three tables side by side.
+-- FINDING: all three should show 9,994 rows,
+-- $2,297,200.86 sales and $286,397.02 profit.
+
+SELECT 'Original' AS label, COUNT(*) AS total_rows,
+    ROUND(SUM(Sales), 2) AS total_sales, ROUND(SUM(Profit), 2) AS total_profit
+FROM [Sample superstore].dbo.SampleSuperstore
+UNION ALL
+SELECT 'Staging' AS label, COUNT(*) AS total_rows,
+    ROUND(SUM(Sales), 2) AS total_sales, ROUND(SUM(Profit), 2) AS total_profit
+FROM dbo.superstore_staging
+UNION ALL
+SELECT 'Clean' AS label, COUNT(*) AS total_rows,
+    ROUND(SUM(Sales), 2) AS total_sales, ROUND(SUM(Profit), 2) AS total_profit
+FROM dbo.superstore_clean;
+
+
+
+
 
 -- ============================================================
 -- END OF PHASE 6
