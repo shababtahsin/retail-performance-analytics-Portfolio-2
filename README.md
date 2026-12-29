@@ -1,4 +1,4 @@
- # Sample Superstore — Retail Performance Analytics
+# Sample Superstore — Retail Performance Analytics
 
 ![SQL Server](https://img.shields.io/badge/SQL%20Server-SSMS-blue) ![Power BI](https://img.shields.io/badge/Power%20BI-Dashboard-yellow) ![T-SQL](https://img.shields.io/badge/SQL-T--SQL-orange)
 
@@ -7,6 +7,18 @@
 ## Executive summary
 
 This portfolio project investigates retail revenue, profitability, discount exposure and geographic performance using SQL Server and Power BI. The central business question is whether high revenue translates into sustainable profitability.
+
+| KPI | Result |
+|---|---:|
+| Sales records | 9,994 |
+| Total sales | $2,297,200.86 |
+| Total profit | $286,397.02 |
+| Profit margin | 12.47% |
+| Units sold | 37,873 |
+| Loss-making records | 1,871 |
+| Loss record rate | 18.72% |
+| Average sales per record | $229.86 |
+| Average discount | 15.62% |
 
 ## Business problem
 
@@ -39,22 +51,6 @@ Any business that sells many products, offers discounts or works across regions 
 - **Sales managers** see which discount levels go with losses, and set approval limits.
 - **Regional managers** compare areas on profit, not just sales.
 - **Finance teams** track margin with the same definitions in every report.
-
-
-
-
-
-| KPI | Result |
-|---|---:|
-| Sales records | 9,994 |
-| Total sales | $2,297,200.86 |
-| Total profit | $286,397.02 |
-| Profit margin | 12.47% |
-| Units sold | 37,873 |
-| Loss-making records | 1,871 |
-| Loss record rate | 18.72% |
-| Average sales per record | $229.86 |
-| Average discount | 15.62% |
 
 ## Dataset and analytical approach
 
